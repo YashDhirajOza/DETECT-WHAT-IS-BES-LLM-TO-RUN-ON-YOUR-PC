@@ -178,10 +178,13 @@ def load_catalog(path):
 
 
 def pick_example(model_tiers, max_params_billion):
-    for tier in sorted(model_tiers, key=lambda t: -t["min_params_billion"]):
-        if max_params_billion >= tier["min_params_billion"]:
-            return tier["example"]
-    return model_tiers[-1]["example"] if model_tiers else "N/A"
+    # the bundled fallback uses min_params_billion/example, update_catalog.py writes params/model
+    tiers = sorted(((t.get("min_params_billion", t.get("params", 0)), t.get("example") or t.get("model", "N/A"))
+                    for t in model_tiers), reverse=True)
+    for min_params, name in tiers:
+        if max_params_billion >= min_params:
+            return name
+    return "N/A"
 
 
 # ---------- recommendation math ----------

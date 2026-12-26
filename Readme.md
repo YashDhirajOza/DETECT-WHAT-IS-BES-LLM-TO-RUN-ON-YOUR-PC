@@ -1,3 +1,5 @@
+# Which LLM can my PC run? A local LLM hardware checker
+
 <p align="center"><img src="docs/banner.svg" alt="Which LLM fits your PC? Stop guessing, measure the space." width="100%"></p>
 
 You found a model everyone is talking about. You downloaded 40 GB. It does not fit.
@@ -55,17 +57,10 @@ python main.py
 | `python main.py --json` | feed another program |
 | `python main.py --save report.txt` | keep the report |
 
-> [!WARNING]
-> **Known issue:** the model list was refreshed on 11 August 2026 in a new format that `main.py` cannot read yet, so it stops with `KeyError: 'min_params_billion'`. Until that is fixed, use the original list:
-> ```bash
-> git show e2106b1:models_catalog.json > original.json
-> python main.py --catalog original.json
-> ```
-
 ## A list that updates itself
 
 New models appear every week. A GitHub Action wakes up each Tuesday, asks Hugging Face what is popular in each size class, and proposes an update to `models_catalog.json`.
 
 These are estimates. Your runtime, drivers and forty open browser tabs also want memory.
 
-Made by [Yash Oza](https://github.com/YashDhirajOza).
+Made by [Yash Oza](https://yash-oza.vercel.app). [More projects](https://yash-oza.vercel.app/projects/).
