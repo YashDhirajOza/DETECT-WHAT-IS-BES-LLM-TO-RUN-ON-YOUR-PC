@@ -1,52 +1,71 @@
-# LLM Hardware Capability Checker A Rouge Estimate 
+<p align="center"><img src="docs/banner.svg" alt="Which LLM fits your PC? Stop guessing, measure the space." width="100%"></p>
 
+You found a model everyone is talking about. You downloaded 40 GB. It does not fit.
 
-A small script that scans your CPU, RAM, GPU (NVIDIA), and disk, then
-estimates the largest local LLM you can comfortably run.
+This script checks your GPU, RAM and disk first, and tells you the biggest local model you can comfortably run.
 
-## Setup
+```text
+--- GPU (NVIDIA) ---
+  - 8 GB sample GPU: 8.00 GB total | 7.20 GB free
+
+--- Recommendation (Q4_K_M (Balanced, Recommended default)) ---
+Memory source: GPU VRAM (free)
+Usable memory: 7.20 GB
+
+  4K context      : ~9.7B params  (e.g., Llama 3.1 8B / Qwen 2.5 7B)
+  16K context     : ~7.7B params  (e.g., Llama 3.2 3B / Phi-3.5 Mini)
+  32K context     : ~5.0B params  (e.g., Llama 3.2 3B / Phi-3.5 Mini)
+```
+
+*Sample output for a PC with an 8 GB graphics card.*
+
+## The maths, on one napkin
+
+```text
+  7.2 GB   free memory
+- 1.0 GB   the framework needs room too
+- 0.4 GB   conversation memory (0.1 GB per 1K tokens, 4K context)
+= 5.8 GB   left for the model
+
+  5.8 GB / 0.6 bytes per parameter (Q4) = about 9.7 billion parameters
+```
+
+That is the whole trick. A longer conversation leaves less room for the model, which is why the 32K line is smaller.
+
+| Quantization | Bytes per parameter | In plain words |
+|---|---:|---|
+| `q4_k_m` | 0.6 | Small, good quality. The default |
+| `q5_k_m` | 0.75 | A bit better, a bit bigger |
+| `q8_0` | 1.0 | Nearly lossless |
+| `fp16` | 2.0 | Full size |
+
+**No NVIDIA card?** It uses about 75% of free memory on Apple Silicon, and about 50% of free RAM elsewhere.
+
+## Run it
 
 ```bash
 pip install -r requirements.txt
+python main.py
 ```
 
-`pynvml` is optional — it gives more accurate free-VRAM readings than
-shelling out to `nvidia-smi`. If it's missing, the script falls back to
-`nvidia-smi` automatically, and to a RAM-based estimate if neither is
-available (e.g. AMD/Intel GPUs, or no GPU at all).
+| Try | To |
+|---|---|
+| `python main.py --quant q8_0` | plan for a different quantization |
+| `python main.py --context 8,64,128` | test longer conversations, in K tokens |
+| `python main.py --json` | feed another program |
+| `python main.py --save report.txt` | keep the report |
 
-## Usage
+> [!WARNING]
+> **Known issue:** the model list was refreshed on 11 August 2026 in a new format that `main.py` cannot read yet, so it stops with `KeyError: 'min_params_billion'`. Until that is fixed, use the original list:
+> ```bash
+> git show e2106b1:models_catalog.json > original.json
+> python main.py --catalog original.json
+> ```
 
-```bash
-python app.py                          # default report, Q4_K_M quant, 4K/16K/32K contexts
-python app.py --quant q8_0             # size for a different quantization
-python app.py --context 8,64,128       # custom context-length scenarios (in K tokens)
-python app.py --json                   # machine-readable output
-python app.py --save report.txt        # save the report to a file
-python app.py --catalog other.json     # use a different/updated model catalog
-python app.py --no-color               # disable ANSI colors (useful when piping/saving)
-```
+## A list that updates itself
 
-## Files
+New models appear every week. A GitHub Action wakes up each Tuesday, asks Hugging Face what is popular in each size class, and proposes an update to `models_catalog.json`.
 
-- `app.py` — all hardware scanning + sizing math. You shouldn't need to
-  edit this when new models come out.
-- `models_catalog.json` — the list of "at this many params, you're in
-  the ballpark of model X" examples, plus quantization byte-costs. This
-  is the part that goes stale as new models release — edit or replace
-  this file on its own.
+These are estimates. Your runtime, drivers and forty open browser tabs also want memory.
 
-## How the estimate works
-
-1. Detects usable memory: free GPU VRAM if an NVIDIA GPU is present,
-   ~75% of available RAM on Apple Silicon (unified memory), otherwise
-   ~50% of available system RAM as a rough CPU-inference budget.
-2. Subtracts ~1GB for framework/OS overhead and an estimated KV-cache
-   cost that scales with context length (~0.1GB per 1K tokens, FP16).
-3. Divides what's left by the chosen quantization's bytes-per-parameter
-   to get a max parameter count, then looks up the closest example
-   model from `models_catalog.json`.
-
-These are heuristics, not a guarantee — actual usable memory varies by
-runtime (llama.cpp, Ollama, vLLM, etc.), OS overhead, and other apps
-using the GPU at the time.
+Made by [Yash Oza](https://github.com/YashDhirajOza).
